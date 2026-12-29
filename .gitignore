@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs and test artifacts
+*.log
+npm-debug.log*
+coverage/
+playwright-report/
+test-results/
+storageState*.json
+*auth-state*.json
+
+# Demo production heavy/temp/local artifacts
+demo-production/raw_clips/
+demo-production/voiceover.*
+demo-production/.tmp_*/
+demo-production/.assets/
+demo-production/output/*.mp4
+
+# Local data and volumes
+postgres-data/
+redis-data/
+storage/
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Reference archive
+supplements-chatwoot-antigravity-pack.zip

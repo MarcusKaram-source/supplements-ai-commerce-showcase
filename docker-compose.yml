@@ -1,0 +1,136 @@
+x-chatwoot-env: &chatwoot-env
+  RAILS_ENV: production
+  SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:-dev_chatwoot_secret_key_base_0123456789abcdef0123456789abcdef}
+  FRONTEND_URL: ${CHATWOOT_BASE_URL:-http://localhost:3000}
+  DEFAULT_LOCALE: en
+  FORCE_SSL: "false"
+  ENABLE_ACCOUNT_SIGNUP: "true"
+  REDIS_URL: redis://chatwoot-redis:6379
+  POSTGRES_HOST: chatwoot-postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_DATABASE: chatwoot_production
+  POSTGRES_USERNAME: postgres
+  POSTGRES_PASSWORD: ${CHATWOOT_POSTGRES_PASSWORD:-chatwoot_dev_pg_pass}
+  ACTIVE_STORAGE_SERVICE: local
+  RAILS_LOG_TO_STDOUT: "true"
+
+services:
+  chatwoot-postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chatwoot_production
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CHATWOOT_POSTGRES_PASSWORD:-chatwoot_dev_pg_pass}
+    volumes:
+      - chatwoot_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chatwoot_production"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  chatwoot-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - chatwoot_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  chatwoot-prepare:
+    image: chatwoot/chatwoot:latest
+    restart: "no"
+    environment: *chatwoot-env
+    entrypoint: docker/entrypoints/rails.sh
+    command: ["bundle", "exec", "rails", "db:chatwoot_prepare"]
+    depends_on:
+      chatwoot-postgres:
+        condition: service_healthy
+      chatwoot-redis:
+        condition: service_healthy
+
+  chatwoot-rails:
+    image: chatwoot/chatwoot:latest
+    restart: unless-stopped
+    environment: *chatwoot-env
+    entrypoint: docker/entrypoints/rails.sh
+    command: ["bundle", "exec", "rails", "s", "-p", "3000", "-b", "0.0.0.0"]
+    ports:
+      - "${CHATWOOT_HOST_PORT:-3000}:3000"
+    volumes:
+      - chatwoot_storage_data:/app/storage
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      chatwoot-prepare:
+        condition: service_completed_successfully
+      chatwoot-postgres:
+        condition: service_healthy
+      chatwoot-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
+  chatwoot-sidekiq:
+    image: chatwoot/chatwoot:latest
+    restart: unless-stopped
+    environment: *chatwoot-env
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    volumes:
+      - chatwoot_storage_data:/app/storage
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      chatwoot-prepare:
+        condition: service_completed_successfully
+      chatwoot-postgres:
+        condition: service_healthy
+      chatwoot-redis:
+        condition: service_healthy
+
+  app-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: supplements_automation
+      POSTGRES_USER: ${APP_POSTGRES_USER:-app_user}
+      POSTGRES_PASSWORD: ${APP_POSTGRES_PASSWORD:-app_secret}
+    ports:
+      - "${APP_POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - app_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${APP_POSTGRES_USER:-app_user} -d supplements_automation"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${APP_REDIS_HOST_PORT:-6380}:6379"
+    volumes:
+      - app_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  chatwoot_postgres_data:
+  chatwoot_redis_data:
+  chatwoot_storage_data:
+  app_postgres_data:
+  app_redis_data:

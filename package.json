@@ -1,0 +1,28 @@
+{
+  "name": "supplements-automation-suite",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chatwoot, EasyOrders, J&T Express, Google Ads Real ROAS, and FEFO AI automation suite",
+  "workspaces": [
+    "server",
+    "dashboard-app",
+    "scripts"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=server && npm run build --workspace=dashboard-app",
+    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=dashboard-app && npm run typecheck --workspace=scripts",
+    "dev:server": "npm run dev --workspace=server",
+    "dev:dashboard": "npm run dev --workspace=dashboard-app",
+    "seed": "npm run seed --workspace=scripts",
+    "demo": "npm run demo --workspace=scripts",
+    "prisma:validate": "prisma validate --schema=prisma/schema.prisma",
+    "prisma:generate": "prisma generate --schema=prisma/schema.prisma",
+    "prisma:migrate:deploy": "prisma migrate deploy --schema=prisma/schema.prisma"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
